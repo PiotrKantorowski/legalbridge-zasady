@@ -118,7 +118,7 @@ Pobierz z zakładki [Releases](../../releases) plik ZIP albo spakuj katalog `ski
 ## Ograniczenia
 
 - Kontrole wykrywają typowe błędy, nie wszystkie. Słowniki świadczeń, sposobów i kanałów to listy rdzeni wyrazów, więc nietypowe sformułowania mogą przejść.
-- Zastrzeżenie w zdaniu z innym podmiotem i bez odesłania do reguły (np. „Dla osób na okresie próbnym premia wynosi zero złotych”) obecna wersja może przeoczyć. Poprawka jest w przygotowaniu.
+- Zastrzeżenie w zdaniu z innym podmiotem, które nie odsyła do reguły, nie dotyczy tego samego adresata ani tego samego świadczenia, może zostać przeoczone.
 - Teza, która oddaje wyjątek własnymi słowami, może zostać oznaczona do oceny.
 - Wynik kontroli nie zastępuje lektury źródła przez prawnika.
 

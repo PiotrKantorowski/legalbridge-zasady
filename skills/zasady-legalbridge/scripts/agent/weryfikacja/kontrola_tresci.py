@@ -735,7 +735,8 @@ def _rola_aktora(slowo: str, przez: bool) -> str:
 
 def kontrola(teza: str, cytat: str, zrodlo: str, *, orzeczenie: bool = False, etykieta: str = "", kontekst: str = "") -> dict[str, Any] | None:
     """Niespójność tezy z cytatem i zdaniem źródła albo None. Kolejność jak KontrolaTresci::ocen po „zgodne”.
-    `kontekst` - cała odpowiedź: zastrzeżenie z sąsiedniego zdania źródła oddane dosłownie w innym jej zdaniu jest zachowane (R27)."""
+    `kontekst` - cała odpowiedź: zastrzeżenie z sąsiedniego zdania źródła oddane w innym jej zdaniu jest zachowane (R27) tylko wtedy,
+    gdy odpowiedź je stosuje, a nie neguje, odrzuca albo przypisuje stronie lub innej sytuacji (R28, _stosuje)."""
     czlon = czlon_bez_dowodu(teza, cytat)
     if czlon is not None:
         return {"przyczyna": "czlon_bez_dowodu", "czlon": czlon}
@@ -950,34 +951,75 @@ def ograniczenie_po_sredniku(teza: str, cytat: str, zrodlo: str, kontekst: str =
         r = "wyjątek" if WYJATEK.search(o) or WYJATKOWE.search(czlon) else "warunek"
         przyczyna = "zmieniona_przeslanka" if DALSZE_OGRANICZENIE.search(tz) else "pominiete_ograniczenie"
         return {"czlon": tz, "ograniczenie": o, "czlonZrodla": czlon, "roznica": r, "przyczyna": przyczyna}
-    # R27 (R27-WSP-01): zastrzeżenie po obu stronach reguły - wcześniejsze człony zdania, zdanie poprzednie, zdania objęte cytatem
-    # za zdaniem tezy i jedno następne. Jednostką jest podany fragment źródła.
+    # R27 (R27-WSP-01): zastrzeżenie po obu stronach reguły - wcześniejsze człony zdania, zdanie poprzednie i zdania za zdaniem tezy.
+    # R28 (R28-02, G2): za regułą wszystkie dalsze zdania podanego fragmentu źródła, nie tylko objęte cytatem i jedno następne -
+    # niezależne zdanie pośrednie („Wypłata następuje w czerwcu”) nie odcina wyjątku przy krótkim cytacie. Powiązanie rozstrzyga
+    # _zastrzezenie_obok (adresat albo świadczenie członu tezy ze zmienionym parametrem), więc dalsze zdania nie blokują same z siebie.
     start = p - len(KONIEC_ZDANIA.split(z[:p])[-1])
     poprzednie = [s for s in KONIEC_ZDANIA.split(z[:start]) if s.strip()][-1:]
-    nastepne: list[str] = []
-    reszta, koniec = z[start + len(zdanie):], max(0, p + len(f) - start - len(zdanie))
-    for s in KONIEC_ZDANIA.split(reszta):
-        if s.strip():
-            nastepne.append(s)
-        if len(s) >= koniec and s.strip():
-            break
-        koniec -= len(s)
-    w_kontekscie = normalizuj(kontekst)
+    nastepne = [s for s in KONIEC_ZDANIA.split(z[start + len(zdanie):]) if s.strip()]
+    trafienia = []
     for czlon, dalej in [(c, False) for c in czlony[:k]] + [(c, False) for c in poprzednie] + [(c, True) for c in nastepne]:
         czlon = czlon.strip(" ,.;")
         tresc = re.sub(r"^.*?,?\s+że\s+", "", czlon)  # bez ramy przypisania („Sąd uznał, że …”)
-        if not tresc or tresc in tz or (w_kontekscie and tresc in w_kontekscie) or _klucze_tresci(tresc) <= _klucze_tresci(tz):
+        if not tresc or tresc in tz or _stosuje(tresc, kontekst) or _klucze_tresci(tresc) <= _klucze_tresci(tz):
             continue
         if _zastrzezenie_obok(czlon, czlony[k], dalej):
             r = "wyjątek" if WYJATEK.search(czlon) or WYJATKOWE.search(czlon) else "zastrzeżenie"
-            return {"czlon": tz, "ograniczenie": tresc, "czlonZrodla": tresc, "roznica": r, "przyczyna": "pominiete_ograniczenie"}
-    return None
+            trafienia.append({"czlon": tz, "ograniczenie": tresc, "czlonZrodla": tresc, "roznica": r, "przyczyna": "pominiete_ograniczenie"})
+    # Przy kilku zastrzeżeniach najpierw to, które zmienia wniosek (kwota, zero, wyłączenie) - przypadek J z R27.
+    return next((t for t in trafienia if _ZMIENIA_WNIOSEK.search(t["ograniczenie"])), trafienia[0] if trafienia else None)
+
+
+# R28 (R28-02): zastrzeżenie, które zmienia treść wniosku, a nie tylko tryb (kwota, zero, część, przeczenie, wyłączenie).
+_ZMIENIA_WNIOSEK = _rx(_KWOTA.pattern + r"|(?<!\p{L})(?:nie|bez|zwoln\p{L}*|wyłącz\p{L}*|nie\s+dotyczy)(?!\p{L})")
+
+
+# R28 (R28-01): zastrzeżenie przytoczone w odpowiedzi jest zachowane tylko wtedy, gdy odpowiedź je stosuje - zdanie z nim go nie
+# neguje, nie nazywa błędnym, nie przypisuje stronie ani innej sytuacji i nie dopisuje nic po nim (poza nawiasem z podstawą). Przed
+# zastrzeżeniem dopuszczalne są tylko spójniki, odesłanie do przepisu i rama przyjęcia przez sąd bez przeczenia. W wątpliwości -
+# niezachowane, teza zostaje do oceny.
+_SPOJNIKI_KONTEKSTU = {"jednak", "jednakże", "ale", "lecz", "natomiast", "zaś", "a", "i", "oraz", "także", "również", "też", "ponadto",
+                       "przy", "tym", "czym", "zarazem", "wyjątek", "wyjątkiem", "wyjątkowo", "z", "zastrzeżeniem", "stanowi", "jest",
+                       "to", "że", "iż", "zgodnie", "w", "myśl", "dodatkowo", "jednocześnie", "przepisu", "art", "ust", "pkt", "zd", "par"}
+_ZLA_OCENA = _rx(r"(?<!\p{L})(?:błędn\p{L}*|myln\p{L}*|wadliw\p{L}*|bezpodstawn\p{L}*|chybion\p{L}*|niesłuszn\p{L}*|nietrafn\p{L}*|"
+                 r"niezasadn\p{L}*|nieprawidłow\p{L}*|niewłaściw\p{L}*|instancj\p{L}*|okręgow\p{L}*|rejonow\p{L}*)(?!\p{L})")
+_RAMA_SADU = _rx(r"^(?:.*?(?<!\p{L})(?:s[ąa]d\p{L}*|sn|nsa|tk|trybuna\p{L}*)(?!\p{L}).*?\s)?(?:przyj\p{L}*|uzna\p{L}*|wskaza\p{L}*|"
+                 r"stwierdzi\p{L}*|podkreśli\p{L}*|wyjaśni\p{L}*)(?:\s+(?:także|również|też|ponadto|jednak|jednocześnie))?,?\s+(?:że|iż)\s*$")
+
+
+def _stosuje(tresc: str, kontekst: str) -> bool:
+    if not tresc or not kontekst:
+        return False
+    for zdanie in KONIEC_ZDANIA.split(normalizuj(kontekst)):
+        i = zdanie.find(tresc)
+        if i < 0:
+            continue
+        przed, po = zdanie[:i], re.sub(r"\([^)]*\)", " ", zdanie[i + len(tresc):])
+        if po.strip(" 	,.;:") or NIE.search(przed):
+            continue
+        przed = ODESLANIE_LICZBY.sub(" ", przed)
+        przed = re.sub(r"(?<!\p{L})(?:k\.?\s*p\.?\s*c|k\.?\s*c|k\.?\s*p|k\.?\s*k|k\.?\s*s\.?\s*h)\.?(?!\p{L})".replace(r"\p{L}", L), " ", przed)
+        rama = _RAMA_SADU.search(przed.strip(" ,:"))
+        if rama is not None and _ZLA_OCENA.search(przed) is None:
+            przed = ""
+        if all(w in _SPOJNIKI_KONTEKSTU for w in SLOWO.findall(przed)):
+            return True
+    return False
 
 
 # R27: jawne odesłanie zdania do poprzedniego („Nie dotyczy to …”, „to nie ma zastosowania”) - obok ODESLANIE_DO_SKUTKU.
 ODESLANIE_TO = _rx(r"(?<!\p{L})(?:(?:dotyczy|stosuje\s+się|ma\s+zastosowanie)\s+to|to\s+(?:nie\s+)?(?:dotyczy|stosuje|ma))(?!\p{L})")
 _PARAMETR = (_KWOTA, _TERMIN, _SPOSOB, _ZASTEPSTWO)
 KWANTYFIKATOR = _rx(r"(?:każd|wszys|cał)\p{L}*$")
+
+
+def _ten_sam_adresat(x: str, a: str) -> bool:
+    """Ten sam rdzeń; R28: także z „e” ruchomym w mianowniku („uczeń” - „uczniowi”, „kupiec” - „kupcowi”)."""
+    if ten_sam_rdzen(x, a) or ten_sam_rdzen(a, x):
+        return True
+    ruchome = lambda w: re.sub(r"e([ńc])$", lambda m: "n" if m.group(1) == "ń" else "c", w)  # noqa: E731
+    return any(len(r) >= 4 and r != w and v.startswith(r) for w, v in ((x, a), (a, x)) for r in [ruchome(w)])
 
 
 def _zastrzezenie_obok(czlon: str, glowny: str, dalej: bool) -> bool:
@@ -999,7 +1041,16 @@ def _zastrzezenie_obok(czlon: str, glowny: str, dalej: bool) -> bool:
     # „Termin do wniesienia apelacji …” obok „sąd odrzuca apelację wniesioną …”) nie czyni zdania podgrupą adresatów.
     podmiot = lambda s: [x for x in s[:2] if not KWANTYFIKATOR.match(x)][:1]  # noqa: E731
     adresaci = podmiot(SLOWO.findall(glowny)) + [x for x in w_glownym if celownik(x)]
-    if len(slowa) < 3 or not any(ten_sam_rdzen(x, a) or ten_sam_rdzen(a, x) for x in podmiot(slowa) for a in adresaci):
+    # R28 (R28-02, G1): „Dla <grupy> premia wynosi zero złotych” - podmiotem jest świadczenie członu tezy, a grupa stoi w „dla”.
+    # Wiąże wspólne świadczenie (poza adresatem, słowami ogólnymi i „przysługuje”) ze zmienionym parametrem albo odwróceniem;
+    # inne świadczenie dla tej grupy („dla pracowników biurowych pracodawca organizuje szkolenie”) nie wiąże.
+    if "dla" in slowa[:2]:
+        adresat = lambda x: any(_ten_sam_adresat(x, a) for a in adresaci)  # noqa: E731
+        swiadczenie = [x for x in slowa if len(x) >= 4 and _OGOLNE.fullmatch(x) is None and ISTNIENIE.fullmatch(x) is None
+                       and not adresat(x) and wspolne(x)]
+        if swiadczenie and (any(w.search(czlon) for w in _PARAMETR) or ODWROCENIE.search(czlon)):
+            return True
+    if len(slowa) < 3 or not any(_ten_sam_adresat(x, a) for x in podmiot(slowa) for a in adresaci):
         return False
     # Wspólna treść poza adresatem („… otrzymuje połowę kaucji” przy „zwrot kaucji”) - to samo świadczenie także wtedy, gdy człon
     # nazywa przesłankę innym świadczeniem („zalegający z czynszem”).

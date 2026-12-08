@@ -29,8 +29,23 @@ def teza(d: dict) -> dict:
     return {
         "status": "sprawdzono",
         "cytat_doslowny": _bez_odstepow(cytat) in _bez_odstepow(zrodlo),
-        "uwaga": kontrola_tresci.kontrola(teza_, cytat, zrodlo, orzeczenie=bool(d.get("orzeczenie"))),
+        "uwaga": kontrola_tresci.kontrola(teza_, cytat, zrodlo, orzeczenie=bool(d.get("orzeczenie")))
+        or _odrzucone_ograniczenie(teza_, zrodlo),
     }
+
+
+def _odrzucone_ograniczenie(teza_: str, zrodlo: str) -> dict | None:
+    """GPT R30-04 (T01): teza powtarza dosłownie wyjątek ze źródła, ale go odrzuca („…przed lipcem (to nieprawda)”).
+    kontrola() uznaje taki człon za zachowany; pełny most blokuje tezę dopiero progiem poparcia, którego plugin nie ma."""
+    k = kontrola_tresci
+    if not k._odrzucone_w_tezie(teza_):
+        return None
+    tz = k.normalizuj(teza_)
+    for zdanie in k.KONIEC_ZDANIA.split(k.normalizuj(zrodlo)):
+        for czlon in (c.strip(" ,.;") for c in k.DALSZY_CZLON.split(zdanie)[1:]):
+            if czlon and czlon in tz and (k.DALSZE_OGRANICZENIE.search(czlon) or k.WYJATKOWE.search(czlon)):
+                return {"przyczyna": "odrzucone_ograniczenie", "ograniczenie": czlon}
+    return None
 
 
 def wprowadzenie_(d: dict) -> dict:

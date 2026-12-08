@@ -1,7 +1,7 @@
 {
- "legalbridge": "0.27.44",
+ "legalbridge": "0.27.45",
  "sha256": {
-  "weryfikacja/kontrola_tresci.py": "62e65111d28165b85e2742a72507a2fa15cc0f79f322bd00dd5506a6aaa0c5ce",
+  "weryfikacja/kontrola_tresci.py": "7d0d945f07fab500309c59492bb2d3da6fbd4809e743a247373c1ec96f89e830",
   "weryfikacja/tekst.py": "23af999c6d15adade1e229036d4d104503f20b96e988392498353f86fbd55617",
   "weryfikacja/wiernosc_polecen.py": "84d16cfb225236be156f2455f061b3981ba63d2e633221fb4d582008bb098c56",
   "weryfikacja/wiernosc_polecen_v3.json": "1f80028dce86601140f1d76c7a043ffba01fa1856b647f637cdecfdd16dc77ce",

@@ -1047,8 +1047,22 @@ _ODRZUCENIE = _rx(r"(?<!\p{L})(?:odrzuc\p{L}*|nie\s+(?:podziel\p{L}*|zgadz\p{L}*
 _ODRZUCAM = _rx(r"(?<!\p{L})(?:odrzucam|nie\s+(?:podzielam|zgadzam|przyjmuję|stosuję|odnoszę))(?!\p{L})")
 
 
+# Odbiór GPT R30-03 („Ten pogląd jest fałszywy.”, „Ten wyjątek nie obowiązuje.”): lista zwrotów odrzucenia nigdy nie będzie pełna,
+# więc KAŻDE dalsze zdanie, które wraca do stanowiska przez odesłanie, stawia tezę do oceny - chyba że całe zdanie jest dozwoloną
+# formą aprobaty (_AFIRMACJA). Ta sama reguła co odrzuca() w Asystencie.
+_STANOWISKO = (r"(?:pogląd\p{L}*|stanowisk\p{L}*|tez[aęyi]|tezie|tezą|wyjąt\p{L}*|zastrzeżeni\p{L}*|reguł\p{L}*|zasad\p{L}*|ocen[aęyi]|oceną|"
+               r"twierdzeni\p{L}*|wariant\p{L}*|przesłan\p{L}*|wniosek|wniosku|wnioski|regulacj\p{L}*|interpretacj\p{L}*|wykładni\p{L}*)")
+_WSKAZUJACY = (r"(?:ten|ta|to|tego|tej|tę|tym|ci|te|tych|takie\p{L}*|taki\p{L}*|tak\p{L}{1,3}|powyższ\p{L}*|wskazan\p{L}*|przytoczon\p{L}*|"
+               r"omówion\p{L}*|przedstawion\p{L}*|opisan\p{L}*|wspomnian\p{L}*|cytowan\p{L}*)")
+_ODESLANIE_STANOWISKA = _rx(r"(?<!\p{L})(?:" + _WSKAZUJACY + r"\s+(?:\p{L}+\s+)?" + _STANOWISKO + "|" + _STANOWISKO + r"\s+" + _WSKAZUJACY + r")(?!\p{L})")
+_AFIRMACJA = _rx(r"^(?:" + _WSKAZUJACY + r"\s+(?:\p{L}+\s+)?" + _STANOWISKO + "|" + _STANOWISKO + r"\s+" + _WSKAZUJACY + r")\s+"
+                 r"(?:jest\s+(?:trafn|słuszn|prawidłow|zasadn)\p{L}*|należy\s+(?:podzielić|zaaprobować)|zasługuje\s+na\s+(?:aprobatę|akceptację|uwzględnienie)|"
+                 r"podzielam|ma\s+(?:tu\s+)?zastosowanie|znajduje\s+(?:tu\s+)?zastosowanie|stosuje\s+się)$")
+
+
 def _odrzuca(zdanie: str) -> bool:
-    return bool((_ANAFORA.search(zdanie) and (_ZLA_OCENA.search(zdanie) or _ODRZUCENIE.search(zdanie))) or _ODRZUCAM.search(zdanie))
+    return bool((_ANAFORA.search(zdanie) and (_ZLA_OCENA.search(zdanie) or _ODRZUCENIE.search(zdanie))) or _ODRZUCAM.search(zdanie)
+                or (_ODESLANIE_STANOWISKA.search(zdanie) and not _AFIRMACJA.search(zdanie.strip(" \t\n.,;:!"))))
 
 
 # R29-02 (katalog B03): warunek, relacja strony albo innego podmiotu w ramie - głos nie jest głosem sądu ani autora.
@@ -1059,12 +1073,46 @@ _OBCY_GLOS = _rx(r"(?<!\p{L})(?:jeżeli|jeśli|gdyby|gdy|o\s+ile|czy|ewentualn\p
 _ZE = _rx(r"(?<!\p{L})(?:że|iż)(?!\p{L})")
 
 
+# R30-03: słowa, które mogą poprzedzać sąd w ramie, i nazwa sądu z odesłaniem do orzeczenia między sądem a czasownikiem.
+_SPOJNIKI_RAMY = {"jednak", "jednakże", "ponadto", "także", "również", "przy", "tym", "zarazem", "natomiast", "ale", "lecz", "a", "i",
+                  "oraz", "zaś", "dodatkowo", "jednocześnie", "dalej", "następnie", "wreszcie", "zgodnie", "z"}
+_SAD_SLOWO = _rx(r"^(?:s[ąa]d\p{L}*|sn|nsa|tk|trybuna\p{L}*)$")
+_CZASOWNIK_RAMY = _rx(r"^(?:przyj|uzna|wskaza|stwierdzi|podkreśli|wyjaśni)\p{L}*$")
+_NAZWA_SADU = _rx(r"^(?:s[ąa]d\p{L}*|sn|nsa|tk|sa|wsa|trybunał\p{L}*|najwyższ\p{L}*|apelacyjn\p{L}*|administracyjn\p{L}*|wojewódzk\p{L}*|naczeln\p{L}*|"
+                  r"konstytucyjn\p{L}*|izb\p{L}*|cywiln\p{L}*|pracy|ubezpieczeń|społecznych|karn\p{L}*|gospodarcz\p{L}*|kontroli|nadzwyczajnej|publicznych|spraw|"
+                  r"wyrok\p{L}*|uchwal\p{L}*|uchwał\p{L}*|postanowieni\p{L}*|orzeczeni\p{L}*|z|dnia|r|roku|sygn|akt|sprawie|w|składzie|skład\p{L}*|siedmiu|pełn\p{L}*|"
+                  r"stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|września|października|listopada|grudnia|także|również|też|ponadto|jednak|jednocześnie)$")
+_SYGNATURA_RAMY = _rx(r"(?<!\p{L})(?:[ivxlcdm]+\s+)?\p{L}{1,4}\s+\d+/\d+(?!\p{L})")
+_SLOWO = _rx(r"\p{L}+")
+
+
 def _rama_sadu(przed: str) -> bool:
     """R29-02: rama przyjęcia przez sąd - podmiotem całej wypowiedzi jest sąd, bez warunku, relacji strony i zagnieżdżenia
-    („Pozwany twierdzi, że sąd przyjął, że …”, „Jeżeli sąd przyjął, że …” - nie jest ramą sądu)."""
+    („Pozwany twierdzi, że sąd przyjął, że …”, „Jeżeli sąd przyjął, że …” - nie jest ramą sądu).
+
+    Odbiór GPT R30-03 („Pracodawca zapewnia: sąd przyjął, że …”, „Gazeta informuje: …”): lista dozwolona zamiast listy obcych głosów.
+    Przed sądem tylko spójniki; między sądem a czasownikiem tylko nazwa sądu, miejscowość po „w” i odesłanie do orzeczenia."""
     przed = przed.strip(" ,:")
-    return (_RAMA_SADU.search(przed) is not None and _ZLA_OCENA.search(przed) is None and _OBCY_GLOS.search(przed) is None
-            and len(_ZE.findall(przed)) == 1)
+    if (_RAMA_SADU.search(przed) is None or _ZLA_OCENA.search(przed) is not None or _OBCY_GLOS.search(przed) is not None
+            or len(_ZE.findall(przed)) != 1):
+        return False
+    slowa = _SLOWO.findall(_SYGNATURA_RAMY.sub(" ", przed))
+    sad = None
+    for i, w in enumerate(slowa):
+        if _SAD_SLOWO.match(w):
+            sad = i
+            break
+        if w not in _SPOJNIKI_RAMY:
+            return False
+    if sad is None:
+        return False
+    koniec = len(slowa) - 1
+    while koniec > sad and not _CZASOWNIK_RAMY.match(slowa[koniec]):
+        koniec -= 1
+    for i in range(sad + 1, koniec):
+        if not _NAZWA_SADU.match(slowa[i]) and not (slowa[i - 1] == "w" and i + 1 <= koniec):
+            return False
+    return True
 
 
 # D5 (katalog: wyjątek rozpoznany w tekście to nie wyjątek zastosowany): teza odrzuca albo przypisuje komuś treść.

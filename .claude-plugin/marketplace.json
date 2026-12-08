@@ -1,0 +1,16 @@
+{
+  "name": "legalbridge-zasady",
+  "owner": {
+    "name": "Kancelaria Prawna Kantorowski, Głąb i Wspólnicy Sp.j."
+  },
+  "metadata": {
+    "description": "Plugin z zasadami badania i redakcji dla prawników oraz lokalnymi kontrolami odpowiedzi (LegalBridge)."
+  },
+  "plugins": [
+    {
+      "name": "legalbridge-zasady",
+      "source": "./",
+      "description": "Zasady badania i redakcji dla prawników oraz lokalna kontrola tezy względem cytatu, wprowadzenia do cytatu i wierności projektu poleceniu."
+    }
+  ]
+}

@@ -1,0 +1,168 @@
+LICENCJA KGW NA TYCH SAMYCH WARUNKACH, BEZ WŁĄCZANIA DO PRODUKTÓW
+wersja 1.0 z dnia 8 grudnia 2026 r.
+
+Licencjodawca: Kancelaria Prawna Kantorowski, Głąb i Wspólnicy Sp.j. z siedzibą
+w Rzeszowie, ul. Baczyńskiego 6B, wpisana do rejestru przedsiębiorców KRS pod
+numerem 0000897641, NIP 5170383178, REGON 367784460.
+
+Utwór: plugin „legalbridge-zasady” w postaci udostępnionej w tym repozytorium,
+obejmujący instrukcję (SKILL.md), skrypty, moduły, słowniki i dokumentację,
+wraz z kolejnymi wersjami udostępnionymi przez Licencjodawcę na tej licencji.
+
+§ 1. Definicje
+
+1. Licencjobiorca - każda osoba fizyczna, osoba prawna albo jednostka
+   organizacyjna, która korzysta z Utworu na podstawie tej licencji.
+2. Utwór zależny - opracowanie Utworu w rozumieniu art. 2 ustawy o prawie
+   autorskim i prawach pokrewnych, w tym jego tłumaczenie, przeróbka,
+   modyfikacja kodu, instrukcji albo słowników oraz utwór zawierający Utwór
+   lub jego fragment w zmienionej postaci.
+3. Produkt - program komputerowy, aplikacja, usługa udostępniana przez sieć
+   (w tym w modelu SaaS albo przez API), wtyczka, rozszerzenie, asystent
+   lub agent oparty na sztucznej inteligencji, model, zbiór danych albo inne
+   rozwiązanie, które Licencjobiorca oferuje, sprzedaje, udostępnia lub
+   wykorzystuje do świadczenia usług osobom trzecim, odpłatnie albo w ramach
+   działalności gospodarczej lub zawodowej, jeżeli Utwór lub Utwór zależny
+   stanowi jego część, jest z nim połączony, w nim osadzony albo przez niego
+   wywoływany, w całości lub w części. Produktem nie jest sam Utwór ani
+   Utwór zależny rozpowszechniany samodzielnie na zasadach § 3.
+4. Korzystanie we własnej działalności - używanie Utworu lub Utworu
+   zależnego przez Licencjobiorcę, jego pracowników i współpracowników na
+   jego potrzeby, w tym przy wykonywaniu pracy dla klientów (np. przy
+   badaniu prawa i redagowaniu pism), bez udostępniania samego Utworu
+   osobom trzecim jako składnika Produktu.
+
+§ 2. Udzielenie licencji
+
+1. Licencjodawca udziela Licencjobiorcy nieodpłatnej, niewyłącznej,
+   nieograniczonej terytorialnie licencji na korzystanie z Utworu przez czas
+   trwania autorskich praw majątkowych, na następujących polach eksploatacji:
+   a) utrwalanie i zwielokrotnianie Utworu dowolną techniką, w tym
+      wprowadzanie do pamięci komputera, wyświetlanie, stosowanie,
+      przekazywanie i przechowywanie;
+   b) uruchamianie Utworu i korzystanie z niego, także w celach
+      komercyjnych, w tym w ramach Korzystania we własnej działalności;
+   c) tłumaczenie, przystosowywanie, zmiana układu i wszelkie inne zmiany
+      Utworu, z zachowaniem § 3;
+   d) rozpowszechnianie Utworu i Utworów zależnych, w tym publiczne
+      udostępnianie w sieci, wyłącznie na zasadach § 3.
+2. Licencjodawca zezwala na sporządzanie Utworów zależnych oraz na
+   rozporządzanie nimi i korzystanie z nich (wykonywanie praw zależnych)
+   w zakresie określonym w tej licencji.
+3. Licencja nie obejmuje prawa do udzielania dalszych licencji na innych
+   warunkach niż ta licencja.
+
+§ 3. Na tych samych warunkach
+
+1. Utwór i każdy Utwór zależny można rozpowszechniać wyłącznie na
+   podstawie tej licencji, w tej samej lub późniejszej wersji ogłoszonej
+   przez Licencjodawcę, bez nakładania dodatkowych ograniczeń.
+2. Rozpowszechniając Utwór albo Utwór zależny, Licencjobiorca:
+   a) dołącza pełny tekst tej licencji;
+   b) zachowuje informacje o Licencjodawcy jako twórcy Utworu oraz
+      odnośnik do repozytorium, z którego Utwór pochodzi;
+   c) udostępnia kod źródłowy Utworu zależnego w postaci umożliwiającej
+      jego odczytanie i zmianę;
+   d) w Utworze zależnym wyraźnie oznacza, że jest to wersja zmieniona,
+      kto i kiedy ją zmienił oraz na czym polegają zmiany.
+3. Licencjobiorca nie może pobierać opłat licencyjnych za sam Utwór ani za
+   Utwór zależny. Dopuszczalne jest wynagrodzenie za usługi świadczone
+   z jego użyciem w ramach Korzystania we własnej działalności.
+
+§ 4. Zakaz włączania do Produktów
+
+1. Licencja nie uprawnia do włączania Utworu ani Utworu zależnego do
+   Produktu, w szczególności do jego osadzenia, połączenia z Produktem,
+   wywoływania przez Produkt ani oferowania jako części, modułu, funkcji
+   lub dodatku do Produktu.
+2. Zakaz obejmuje również wykorzystanie reguł, słowników, kodu lub treści
+   Utworu do zbudowania funkcji Produktu realizującej to samo zadanie
+   przez przeniesienie lub przetłumaczenie ich na inny język programowania
+   albo inny format.
+3. Włączenie Utworu do Produktu wymaga odrębnej, pisemnej umowy
+   z Licencjodawcą.
+
+§ 5. Oznaczenia
+
+Licencja nie obejmuje praw do nazw i oznaczeń LegalBridge, LexPilot ani
+innych oznaczeń Licencjodawcy. Utwór zależny nie może być oznaczany w sposób
+sugerujący, że pochodzi od Licencjodawcy albo został przez niego
+zatwierdzony. Nazwy LEX, Legalis i inne nazwy wymienione w Utworze należą do
+ich uprawnionych i są używane wyłącznie informacyjnie.
+
+§ 6. Brak gwarancji i odpowiedzialności
+
+1. Utwór jest udostępniany w stanie, w jakim się znajduje, nieodpłatnie i
+   bez jakichkolwiek gwarancji, w tym przydatności do określonego celu,
+   kompletności i poprawności wyników kontroli.
+2. Utwór jest narzędziem pomocniczym. Nie stanowi porady prawnej i nie
+   zastępuje oceny prawnika. Wynik kontroli bez zastrzeżeń nie jest
+   potwierdzeniem poprawności tezy, cytatu ani projektu dokumentu.
+3. W najszerszym zakresie dopuszczalnym przez prawo Licencjodawca nie
+   odpowiada za szkody wynikłe z korzystania z Utworu albo z niemożności
+   korzystania z niego. Wyłączenie nie dotyczy szkody wyrządzonej umyślnie
+   ani odpowiedzialności, której nie można wyłączyć na podstawie przepisów
+   bezwzględnie obowiązujących.
+
+§ 7. Wygaśnięcie
+
+1. Licencja wygasa automatycznie, bez oświadczenia Licencjodawcy, z chwilą
+   naruszenia jej warunków przez Licencjobiorcę.
+2. Licencja odżywa, jeżeli Licencjobiorca usunie naruszenie w ciągu 30 dni
+   od dnia, w którym się o nim dowiedział, chyba że Licencjodawca wcześniej
+   wezwał go do zaniechania tego samego naruszenia.
+3. Wygaśnięcie licencji jednego Licencjobiorcy nie wpływa na licencje osób,
+   które otrzymały od niego Utwór albo Utwór zależny zgodnie z § 3.
+
+§ 8. Postanowienia końcowe
+
+1. Korzystanie z Utworu oznacza przyjęcie warunków tej licencji.
+2. Licencja podlega prawu polskiemu.
+3. Spory z Licencjobiorcą będącym przedsiębiorcą rozstrzyga sąd właściwy
+   dla siedziby Licencjodawcy. W pozostałych przypadkach stosuje się
+   przepisy o właściwości sądu.
+4. Jeżeli którekolwiek postanowienie licencji okaże się nieważne, pozostałe
+   postanowienia pozostają w mocy.
+5. Rozstrzygające znaczenie ma polska wersja licencji. Tłumaczenie poniżej
+   ma charakter wyłącznie informacyjny.
+
+Pytania o licencję i umowy na włączenie Utworu do Produktu: kontakt przez
+repozytorium (zakładka Issues) albo stronę Licencjodawcy.
+
+-------------------------------------------------------------------------------
+
+KGW SHARE-ALIKE, NO-EMBEDDING LICENCE, version 1.0 (8 December 2026)
+English translation for information only. The Polish version prevails.
+
+Licensor: Kancelaria Prawna Kantorowski, Głąb i Wspólnicy Sp.j., Rzeszów,
+Poland (KRS 0000897641).
+
+1. You may use, copy, run and modify the Work free of charge, worldwide, for
+   the duration of copyright, including for commercial purposes within your
+   own business or professional practice (for example, when doing legal
+   research and drafting for your clients).
+2. You may create derivative works and distribute the Work and derivative
+   works only under this licence (same or later version), with the full
+   licence text, attribution to the Licensor, a link to the source
+   repository, the source code of your changes, and a clear notice of what
+   was changed, by whom and when. You may not charge licence fees for the
+   Work or derivative works.
+3. You may not include the Work or any derivative work in a Product: any
+   software, application, online service (including SaaS or API), plug-in,
+   extension, AI assistant or agent, model, dataset or other solution that
+   you offer, sell, provide or use to serve third parties for a fee or in
+   the course of business, where the Work forms part of it, is combined
+   with it, embedded in it or called by it. This also covers porting or
+   translating the rules, dictionaries or code of the Work to build a
+   feature of a Product that performs the same task. Including the Work in
+   a Product requires a separate written agreement with the Licensor.
+4. No rights are granted to the names LegalBridge, LexPilot or any other
+   marks of the Licensor.
+5. The Work is provided as is, without warranty, and is not legal advice.
+   Liability is excluded to the fullest extent permitted by law, except for
+   intentional damage.
+6. The licence terminates automatically on breach and is reinstated if the
+   breach is cured within 30 days of becoming aware of it, unless the
+   Licensor has previously demanded that the same breach cease.
+7. Polish law applies. Disputes with business licensees are resolved by the
+   court having jurisdiction over the Licensor's registered office.

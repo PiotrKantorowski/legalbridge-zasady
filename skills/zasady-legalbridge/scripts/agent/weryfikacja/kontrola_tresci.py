@@ -302,6 +302,8 @@ def pominiete_ograniczenie(zdanie: str, fragment: str, zrodlo: str) -> dict[str,
 
 def zachowane_ograniczenie(czlon: str, ograniczenie: str, roznica: str) -> str | None:
     """None - teza zachowuje ograniczenie; inaczej `pominiete_ograniczenie` albo `zmieniona_przeslanka` (R10-R11)."""
+    if _odrzucone_w_tezie(czlon):  # D5
+        return "pominiete_ograniczenie"
     czlon, ograniczenie = _rownowazne(czlon), _rownowazne(ograniczenie)
     w = WARUNEK.search(czlon)
     if w is None:
@@ -920,6 +922,8 @@ def _niezalezny(czlon: str, glowny: str) -> bool:
 
 
 def _zachowane(tz: str, czlon: str, o: str) -> bool:
+    if _odrzucone_w_tezie(tz):  # D5
+        return False
     return czlon in tz or any(_klucze_tresci(tz[m.start():]) == _klucze_tresci(o) for m in DALSZE_OGRANICZENIE.finditer(tz))
 
 
@@ -939,7 +943,7 @@ def ograniczenie_po_sredniku(teza: str, cytat: str, zrodlo: str, kontekst: str =
     # Człon źródła, który teza oddaje: najwięcej wspólnych słów (przy remisie pierwszy).
     k = max(range(len(czlony)), key=lambda i: (len(slowa & set(SLOWO4.findall(czlony[i]))), -i))
     for czlon in czlony[k + 1:]:
-        if not czlon or czlon in tz or _niezalezny(czlon, czlony[k]):
+        if not czlon or (czlon in tz and not _odrzucone_w_tezie(tz)) or _niezalezny(czlon, czlony[k]):
             continue
         w = DALSZE_OGRANICZENIE.search(czlon)
         o = czlon[w.start():] if w is not None else czlon
@@ -962,7 +966,8 @@ def ograniczenie_po_sredniku(teza: str, cytat: str, zrodlo: str, kontekst: str =
     for czlon, dalej in [(c, False) for c in czlony[:k]] + [(c, False) for c in poprzednie] + [(c, True) for c in nastepne]:
         czlon = czlon.strip(" ,.;")
         tresc = re.sub(r"^.*?,?\s+że\s+", "", czlon)  # bez ramy przypisania („Sąd uznał, że …”)
-        if not tresc or tresc in tz or _stosuje(tresc, kontekst) or _klucze_tresci(tresc) <= _klucze_tresci(tz):
+        # D5: obecność treści w tezie liczy się tylko wtedy, gdy teza jej nie odrzuca i nie przypisuje komuś innemu.
+        if not tresc or _stosuje(tresc, kontekst) or (not _odrzucone_w_tezie(tz) and (tresc in tz or _klucze_tresci(tresc) <= _klucze_tresci(tz))):
             continue
         if _zastrzezenie_obok(czlon, czlony[k], dalej):
             r = "wyjątek" if WYJATEK.search(czlon) or WYJATKOWE.search(czlon) else "zastrzeżenie"
@@ -991,21 +996,85 @@ _RAMA_SADU = _rx(r"^(?:.*?(?<!\p{L})(?:s[ąa]d\p{L}*|sn|nsa|tk|trybuna\p{L}*)(?!
 def _stosuje(tresc: str, kontekst: str) -> bool:
     if not tresc or not kontekst:
         return False
-    for zdanie in KONIEC_ZDANIA.split(normalizuj(kontekst)):
+    # R29-01: kropki w nawiasie („z 1 marca 2021 r., I CSK 9/21”) nie dzielą zdań.
+    tekst = re.sub(r"\([^)]*\)", lambda m: m.group().replace(".", "․"), normalizuj(kontekst))
+    zdania = KONIEC_ZDANIA.split(tekst)
+    for nr, zdanie in enumerate(zdania):
         i = zdanie.find(tresc)
         if i < 0:
             continue
-        przed, po = zdanie[:i], re.sub(r"\([^)]*\)", " ", zdanie[i + len(tresc):])
-        if po.strip(" 	,.;:") or NIE.search(przed):
+        # R29-01 (katalog B06): pomijany jest tylko nawias bibliograficzny; nawias z oceną, przeczeniem albo przypisaniem stanowiska
+        # („(to nieprawda)”, „(tak twierdzi pozwany)”) jest treścią zdania - zastrzeżenie nie jest wtedy zastosowane.
+        przed = zdanie[:i]
+        po = re.sub(r"\([^)]*\)", lambda m: " " if _bibliograficzny(m.group()) else m.group(), zdanie[i + len(tresc):])
+        if po.strip(" \t\n,.;:") or NIE.search(przed):
             continue
         przed = ODESLANIE_LICZBY.sub(" ", przed)
         przed = re.sub(r"(?<!\p{L})(?:k\.?\s*p\.?\s*c|k\.?\s*c|k\.?\s*p|k\.?\s*k|k\.?\s*s\.?\s*h)\.?(?!\p{L})".replace(r"\p{L}", L), " ", przed)
-        rama = _RAMA_SADU.search(przed.strip(" ,:"))
-        if rama is not None and _ZLA_OCENA.search(przed) is None:
+        if _rama_sadu(przed):
             przed = ""
-        if all(w in _SPOJNIKI_KONTEKSTU for w in SLOWO.findall(przed)):
-            return True
+        if not all(w in _SPOJNIKI_KONTEKSTU for w in SLOWO.findall(przed)):
+            continue
+        # R29-04 (katalog B02): późniejsze odrzucenie w odpowiedzi („Pogląd ten jest błędny.”, „Stanowisko to odrzucam.”,
+        # „Żadna z powyższych reguł nie ma tu zastosowania.”) cofa zastosowanie - w wątpliwości teza zostaje do oceny.
+        return not any(_odrzuca(d) for d in zdania[nr + 1:])
     return False
+
+
+# R29-01 (katalog B06): nawias zawiera wyłącznie odesłanie - jednostkę, akt, publikator, sygnaturę, datę, sąd.
+_SLOWO_BIBLIOGRAFII = _rx(
+    r"(?:art|ust|pkt|par|lit|zd|poz|nr|dz|u|m|p|c|k|h|s|r|z|w|i|a|t|tj|zm|późn|sygn|akt|dnia|roku|zob|por|także|też|oraz|"
+    r"wyrok\p{L}*|uchwał\p{L}*|postanowieni\p{L}*|ustaw\p{L}*|kodeks\p{L}*|cywiln\p{L}*|pracy|postępowani\p{L}*|karn\p{L}*|spółek|handlow\p{L}*|"
+    r"rozporządzeni\p{L}*|tekst|jedn|jednolit\p{L}*|orzecz\p{L}*|s[ąa]d\p{L}*|sa|sn|nsa|wsa|tk|najwyższ\p{L}*|apelacyjn\p{L}*|okręgow\p{L}*|rejonow\p{L}*|"
+    r"administracyjn\p{L}*|wojewódzk\p{L}*|trybunał\p{L}*|konstytucyjn\p{L}*|izby|izba|pełn\p{L}*|skład\p{L}*|"
+    r"stycznia|lutego|marca|kwietnia|maja|czerwca|lipca|sierpnia|września|października|listopada|grudnia)")
+_SYGNATURA = _rx(r"(?<!\p{L})(?:[ivxlcdm]+\s+)?\p{L}{1,4}\s+\d+/\d+(?!\p{L})")
+_SAD_W_NAWIASIE = _rx(r"(?<!\p{L})(?:s[ąa]d\p{L}*|sa|sn|nsa|wsa|tk)(?!\p{L})")
+
+
+def _bibliograficzny(nawias: str) -> bool:
+    t = _SYGNATURA.sub(" ", nawias.strip("()").replace("․", ".").lower())
+    sad = _SAD_W_NAWIASIE.search(t) is not None
+    slowa = SLOWO.findall(t)
+    return all(_SLOWO_BIBLIOGRAFII.fullmatch(w) or (sad and j > 0 and slowa[j - 1] == "w") for j, w in enumerate(slowa))
+
+
+# R29-04 (katalog B02): zdanie odrzuca wcześniejsze stanowisko - anafora z oceną albo odrzuceniem, albo odrzucenie w pierwszej osobie.
+_ANAFORA = _rx(r"(?<!\p{L})(?:pogląd\p{L}*|stanowisk\p{L}*|tez\p{L}*|wniosek|wniosku|wnioski|ocen\p{L}*|twierdzeni\p{L}*|zastrzeżeni\p{L}*|wyjąt\p{L}*|"
+               r"wariant\p{L}*|reguł\p{L}*|przesłan\p{L}*|ten|ta|to|tego|tej|tę|tym|powyższ\p{L}*)(?!\p{L})")
+_ODRZUCENIE = _rx(r"(?<!\p{L})(?:odrzuc\p{L}*|nie\s+(?:podziel\p{L}*|zgadz\p{L}*|przyjm\p{L}*|stosuj\p{L}*|odnosz\p{L}*|ma\s+(?:tu\s+)?zastosowania|"
+                  r"mają\s+(?:tu\s+)?zastosowania|dotycz\p{L}*|jest\s+(?:prawdą|trafn\p{L}*|słuszn\p{L}*))|nieprawd\p{L}*|żadn\p{L}*)(?!\p{L})")
+_ODRZUCAM = _rx(r"(?<!\p{L})(?:odrzucam|nie\s+(?:podzielam|zgadzam|przyjmuję|stosuję|odnoszę))(?!\p{L})")
+
+
+def _odrzuca(zdanie: str) -> bool:
+    return bool((_ANAFORA.search(zdanie) and (_ZLA_OCENA.search(zdanie) or _ODRZUCENIE.search(zdanie))) or _ODRZUCAM.search(zdanie))
+
+
+# R29-02 (katalog B03): warunek, relacja strony albo innego podmiotu w ramie - głos nie jest głosem sądu ani autora.
+_OBCY_GLOS = _rx(r"(?<!\p{L})(?:jeżeli|jeśli|gdyby|gdy|o\s+ile|czy|ewentualn\p{L}*|rzekom\p{L}*|według|zdaniem|twierdz\p{L}*|podnos\p{L}*|podni\p{L}*|"
+                 r"zarzuc\p{L}*|zarzuci\p{L}*|utrzymuj\p{L}*|wywodz\p{L}*|wywiód\p{L}*|uważ\p{L}*|wnosi\p{L}*|pozwan\p{L}*|powod\p{L}*|powód|wnioskodaw\p{L}*|"
+                 r"uczestni\p{L}*|skarżąc\p{L}*|skarżon\p{L}*|stron\p{L}*|pełnomocni\p{L}*|organ\p{L}*|apelując\p{L}*|obrońc\p{L}*|prokurator\p{L}*|doktryn\p{L}*|"
+                 r"komentator\p{L}*|autor\p{L}*|nie)(?!\p{L})")
+_ZE = _rx(r"(?<!\p{L})(?:że|iż)(?!\p{L})")
+
+
+def _rama_sadu(przed: str) -> bool:
+    """R29-02: rama przyjęcia przez sąd - podmiotem całej wypowiedzi jest sąd, bez warunku, relacji strony i zagnieżdżenia
+    („Pozwany twierdzi, że sąd przyjął, że …”, „Jeżeli sąd przyjął, że …” - nie jest ramą sądu)."""
+    przed = przed.strip(" ,:")
+    return (_RAMA_SADU.search(przed) is not None and _ZLA_OCENA.search(przed) is None and _OBCY_GLOS.search(przed) is None
+            and len(_ZE.findall(przed)) == 1)
+
+
+# D5 (katalog: wyjątek rozpoznany w tekście to nie wyjątek zastosowany): teza odrzuca albo przypisuje komuś treść.
+_ODRZUCONE_W_TEZIE = _rx(r"(?<!\p{L})(?:błędn\p{L}*|myln\p{L}*|wadliw\p{L}*|bezpodstawn\p{L}*|chybion\p{L}*|niesłuszn\p{L}*|nietrafn\p{L}*|niezasadn\p{L}*|"
+                         r"nieprawd\p{L}*|rzekom\p{L}*|według|zdaniem|odrzucam|(?:twierdz|podnos|zarzuc|utrzymuj|wywodz)\p{L}*,?\s+(?:że|iż))(?!\p{L})")
+
+
+def _odrzucone_w_tezie(teza: str) -> bool:
+    t = normalizuj(teza)
+    return any(not _bibliograficzny(n) for n in re.findall(r"\([^)]*\)", t)) or _ODRZUCONE_W_TEZIE.search(t) is not None
 
 
 # R27: jawne odesłanie zdania do poprzedniego („Nie dotyczy to …”, „to nie ma zastosowania”) - obok ODESLANIE_DO_SKUTKU.
@@ -1044,7 +1113,7 @@ def _zastrzezenie_obok(czlon: str, glowny: str, dalej: bool) -> bool:
     # R28 (R28-02, G1): „Dla <grupy> premia wynosi zero złotych” - podmiotem jest świadczenie członu tezy, a grupa stoi w „dla”.
     # Wiąże wspólne świadczenie (poza adresatem, słowami ogólnymi i „przysługuje”) ze zmienionym parametrem albo odwróceniem;
     # inne świadczenie dla tej grupy („dla pracowników biurowych pracodawca organizuje szkolenie”) nie wiąże.
-    if "dla" in slowa[:2]:
+    if "dla" in slowa:  # R29-03 (katalog A07): grupa „dla …” w dowolnym miejscu zdania
         adresat = lambda x: any(_ten_sam_adresat(x, a) for a in adresaci)  # noqa: E731
         swiadczenie = [x for x in slowa if len(x) >= 4 and _OGOLNE.fullmatch(x) is None and ISTNIENIE.fullmatch(x) is None
                        and not adresat(x) and wspolne(x)]

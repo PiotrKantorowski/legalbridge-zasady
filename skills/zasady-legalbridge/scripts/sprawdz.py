@@ -69,22 +69,82 @@ DEKLARACJE = {
 }
 
 
+def _slownik(v) -> dict:
+    return v if isinstance(v, dict) else {}
+
+
+def _wszystkie(wartosci: dict, dozwolone: set) -> bool:
+    """Niepusty zbiór i każda wartość dozwolona - brak danych nigdy nie daje zgody."""
+    return bool(wartosci) and all(v in dozwolone for v in wartosci.values())
+
+
+def podstawy(raport: dict | None) -> dict:
+    """R2-09 (odbiór GPT runda 2): każdą deklarację dopuszcza osobno konkretna część raportu legal_research2_validate.
+
+    `status: consistent` i `finalVerification: performed` są warunkiem koniecznym, nie wystarczającym. Brak pola, pusta
+    lista, blokada (`blocking`) albo brak rejestru to zawsze brak podstawy. Wynik: rodzaj -> lista niespełnionych warunków."""
+    if not isinstance(raport, dict):
+        return {r: ["brak_raportu"] for r in DEKLARACJE}
+    etapy, warstwy = _slownik(raport.get("stages")), _slownik(raport.get("statusLayers"))
+    braki = set(raport.get("missing") or []) if isinstance(raport.get("missing"), list) else {"missing_nieczytelne"}
+    temporal = _slownik(raport.get("temporal"))
+    wspolne = [w for w, ok in (
+        ("status_nie_consistent", raport.get("status") == "consistent"),
+        ("weryfikacja_koncowa_niewykonana", etapy.get("finalVerification") == "performed"),
+        ("blokada", raport.get("blocking") == []),
+        ("rejestr_niedostepny", _slownik(raport.get("session")).get("ledgerAvailable") is True
+         and "ledger_unavailable" not in braki and "ledger_limit_reached" not in braki),
+        ("dowody_niesprawdzone", etapy.get("evidence") == "ok"),
+    ) if not ok]
+
+    def warunki(*pary) -> list:
+        return wspolne + [w for w, ok in pary if not ok]
+
+    decyzje = [_slownik(x) for x in temporal.get("decisions") or []] if isinstance(temporal.get("decisions"), list) else []
+    silnik = [_slownik(x) for x in temporal.get("engine") or []] if isinstance(temporal.get("engine"), list) else []
+    return {
+        "pelna_kwerenda": warunki(
+            ("kwerendy_niewykonane", etapy.get("queries") == "performed" and "no_queries_in_ledger" not in braki),
+            ("zakres_kwerendy_niepelny", _wszystkie(_slownik(warstwy.get("queryScope")), {"complete"})),
+            ("recenzja_kompletnosci_niewykonana", etapy.get("completenessReview") == "performed_host_assisted"),
+            ("luki_recenzji_lub_hipotezy", not braki & {"completeness_review_gaps", "hypotheses_not_examined",
+                                                         "final_verification_before_last_queries"}),
+            ("plan_niezarejestrowany", etapy.get("plan") == "registered_ex_ante" and etapy.get("issuePlanControl") == "ok"),
+        ),
+        "zweryfikowane_cytaty": warunki(
+            ("odczyty_niewykonane", etapy.get("reads") == "performed"),
+            ("cytat_niezweryfikowany_doslownie", _wszystkie(_slownik(warstwy.get("sourceVerification")), {"verified_exact"})),
+            ("graf_niesprawdzony", etapy.get("graph") == "ok"),
+        ),
+        "stosowalnosc": warunki(
+            ("prawo_w_czasie_nierozstrzygniete", temporal.get("status") == "resolved" and etapy.get("temporal") == "resolved"),
+            ("decyzja_nierozstrzygnieta", bool(decyzje) and all(x.get("status") == "resolved" for x in decyzje)
+             and _wszystkie(_slownik(warstwy.get("applicability")), {"resolved"})),
+            ("silnik_nie_potwierdzil", bool(silnik) and len(silnik) == len(decyzje)
+             and all(_slownik(x.get("decision")).get("status") == "resolved" for x in silnik)
+             and not temporal.get("engineMismatches") and not temporal.get("validatorCodes")),
+        ),
+        # Ani plugin, ani lokalny agent nie potwierdzają niezależnej recenzji (najwyżej second_pass_same_model).
+        "niezalezna_recenzja": ["niezalezna_recenzja_niedostepna"],
+    }
+
+
 def deklaracje(d: dict) -> dict:
-    """Deklaracje w odpowiedzi, których wariant offline nie może poprzeć. Pełna kwerenda, zweryfikowane cytaty i stosowalność
-    są dopuszczalne tylko z raportem legal_research2_validate lokalnego agenta (status consistent, weryfikacja końcowa
-    wykonana); niezależnej recenzji nie potwierdza ani plugin, ani lokalny agent (najwyżej second_pass_same_model)."""
+    """Deklaracje w odpowiedzi bez podstawy. Pełną kwerendę, zweryfikowane cytaty i stosowalność dopuszcza każdą osobno
+    raport legal_research2_validate lokalnego agenta (podstawy()); niezależnej recenzji nie potwierdza nic."""
     tekst = d.get("tekst") if isinstance(d.get("tekst"), str) else ""
     raport = d.get("raport_research2") if isinstance(d.get("raport_research2"), dict) else None
-    etapy = raport.get("stages", {}) if raport else {}
-    poparte = bool(raport and raport.get("status") == "consistent" and etapy.get("finalVerification") == "performed")
+    braki = podstawy(raport)
     trafienia = []
     for rodzaj, wzor in DEKLARACJE.items():
         for m in wzor.finditer(tekst):
-            if rodzaj == "niezalezna_recenzja" or not poparte:
-                trafienia.append({"rodzaj": rodzaj, "fragment": m.group(0)})
-    return {"wariant": "lokalny_agent_z_rejestrem" if raport else "offline_bez_rejestru", "raport_poparty": poparte,
+            if braki[rodzaj]:
+                trafienia.append({"rodzaj": rodzaj, "fragment": m.group(0), "brak_podstawy": braki[rodzaj]})
+    return {"wariant": "lokalny_agent_z_rejestrem" if raport else "offline_bez_rejestru",
+            "raport_poparty": {r: not b for r, b in braki.items() if r != "niezalezna_recenzja"},
             "deklaracje_bez_podstawy": trafienia,
-            "komunikat": "Usuń albo osłab te deklaracje: bez narzędzi źródłowych i rejestru sesji LegalBridge nie wolno twierdzić,"
+            "komunikat": "Usuń albo osłab te deklaracje: bez danych z rejestru sesji LegalBridge (wykonane kwerendy i pełny"
+                         " zakres, dosłownie zweryfikowany cytat, rozstrzygnięta decyzja temporalna) nie wolno twierdzić,"
                          " że kwerenda była pełna, cytaty zweryfikowane, stosowalność ustalona ani że odpowiedź przeszła"
                          " niezależną kontrolę." if trafienia else ""}
 

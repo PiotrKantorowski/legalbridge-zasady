@@ -1,5 +1,5 @@
 {
- "legalbridge": "0.27.48",
+ "legalbridge": "0.27.49",
  "sha256": {
   "weryfikacja/kontrola_tresci.py": "7d0d945f07fab500309c59492bb2d3da6fbd4809e743a247373c1ec96f89e830",
   "weryfikacja/tekst.py": "23af999c6d15adade1e229036d4d104503f20b96e988392498353f86fbd55617",

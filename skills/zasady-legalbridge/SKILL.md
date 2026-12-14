@@ -76,6 +76,16 @@ Przed odpowiedzią wybierz dosłowne cytaty z wyników narzędzi i oceń każde 
 
 Najpierw odpowiedź, potem racja i zastosowanie do faktów. Bez wstępów, ogólnego tła i podsumowań po wniosku. Czasowniki zamiast nagromadzenia rzeczowników, terminy fachowe konsekwentnie. Styl nigdy nie zmienia treści: cytatów, modalności („może” to nie „musi”), negacji, warunków, wyjątków, dat, kwot, sygnatur ani zastrzeżeń o niepewności.
 
+## Granice tego wariantu (Research 2.0)
+
+Ten skill to instrukcje i lokalne kontrole tekstu. Nie ma własnych źródeł ani rejestru wywołań, więc nie wie, co faktycznie przeszukano i przeczytano.
+
+- **Wariant offline** (sam skill, bez konektora LegalBridge albo bez rejestru sesji): nie piszesz, że kwerenda była pełna, że cytaty są zweryfikowane, że stosowalność w czasie (prawo właściwe dla zdarzenia) jest ustalona, ani że odpowiedź przeszła niezależną kontrolę. Piszesz, co sprawdzono, którym narzędziem, i czego nie sprawdzono.
+- **Lokalny agent LegalBridge z sesją** (konektor z `legal_research2_validate`, flaga Research 2.0): pełną kwerendę, zweryfikowane cytaty i stosowalność możesz deklarować tylko w granicach raportu tego narzędzia (`status: consistent`, `finalVerification: performed`), z jego brakami (`missing`) i etapami `not_run`. `consistent` to spójność dowodów z rejestrem sesji, nie poprawność prawna.
+- Kontrola kompletności w obu wariantach to drugi przebieg tego samego modelu (`second_pass_same_model`), nigdy niezależny model.
+- Prawo w czasie: reżim ustalasz osobno dla każdego skutku. Nieznana data albo nieodczytany przepis przejściowy daje wynik warunkowy z listą braków. Brak historycznego brzmienia nie pozwala podać obecnego jako ówczesnego.
+- Zużycie podajesz tylko dla narzędzi, które faktycznie wywołałeś. Kosztów modelu nie szacujesz.
+
 ## Kontrola przed oddaniem (obowiązkowa)
 
 Skrypt `scripts/sprawdz.py` uruchamia te same moduły kontroli co LegalBridge, lokalnie i bez modelu. Wejście to JSON na standardowym wejściu, wynik to JSON. Potrzebny jest Python 3.10+. Gdy narzędzia uruchamiania poleceń nie ma (np. czat bez dostępu do powłoki), wykonaj te kontrole sam według reguł wyżej i napisz, że skryptu nie uruchomiono.
@@ -112,5 +122,13 @@ python "<katalog skilla>/scripts/sprawdz.py" polecenie < projekt.json
 ```
 
 `projekt.json`: `{"polecenie": "...", "projekt": "...", "oryginal": "redagowany tekst, gdy to poprawka"}`. Każde trafienie („do oceny”) wpisz do części „Odstępstwa i uwagi”.
+
+**4. Deklaracje zakresu** - na gotowej odpowiedzi w trybie B:
+
+```
+python "<katalog skilla>/scripts/sprawdz.py" deklaracje < odpowiedz.json
+```
+
+`odpowiedz.json`: `{"tekst": "cała odpowiedź", "raport_research2": {wynik legal_research2_validate, gdy jest}}`. Każde trafienie w `deklaracje_bez_podstawy` usuń albo osłab. Bez raportu skrypt traktuje odpowiedź jako wariant offline.
 
 Kontrole wykrywają typowe błędy, nie wszystkie. Słowniki świadczeń, sposobów i kanałów są listami rdzeni.

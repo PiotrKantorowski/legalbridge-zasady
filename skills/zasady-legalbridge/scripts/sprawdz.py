@@ -95,6 +95,10 @@ def podstawy(raport: dict | None) -> dict:
         ("rejestr_niedostepny", _slownik(raport.get("session")).get("ledgerAvailable") is True
          and "ledger_unavailable" not in braki and "ledger_limit_reached" not in braki),
         ("dowody_niesprawdzone", etapy.get("evidence") == "ok"),
+        # R3-01: `blocking=[]` to tylko bramka R2; odpowiedź wstrzymana przez weryfikację bazową (albo bez decyzji) nie
+        # daje podstawy żadnej deklaracji.
+        ("odpowiedz_niewydana", _slownik(raport.get("answerRelease")).get("status") == "released"
+         and _slownik(raport.get("answerRelease")).get("baseStatus") == "released" and "answer_not_released" not in braki),
     ) if not ok]
 
     def warunki(*pary) -> list:
